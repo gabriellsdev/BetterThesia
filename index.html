@@ -26,12 +26,6 @@
         <option value="upload" >Escolher no computador</option>
       </select>
 
-      <div class="botaoCentro">
-        <button id="rewind">⏮</button>
-        <button id="playpause">▶</button>
-        <button id="forward">⏭</button>
-      </div>
-
       <div class="song-marquee-container">
         <div class="marquee-window">
           <span id="songNameDisplay">Nenhuma música</span>
@@ -41,11 +35,14 @@
       <div id="progBar">
         <input type="range" id="progressBar" min="0" value="0" step="1" style="width: 100%; cursor: pointer;" />
       </div>
-      
-      <!-- Pontuação top bar -->
 
+      <div class="botaoCentro">
+        <button id="rewind">⏮</button>
+        <button id="playpause">▶</button>
+        <button id="forward">⏭</button>
+      </div>
+      
       <div style="color: #ffdd00; font-weight: bold; margin: 0 15px; font-size: 16px; display: flex; align-items: center;">
-        
         <span id="scoreDisplay" style="margin-left: 5px;">0 Pontos</span>
         <span id="comboDisplay" style="margin-left: 15px; color: #ff55aa; font-size: 18px; display: none; text-shadow: 0 0 5px #ff55aa;">🔥 x1</span>
       </div>

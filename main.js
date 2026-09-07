@@ -1,7 +1,13 @@
-// Lógica, colisões e eventos
 function shouldPlay(note) {
+  const maxMIDI = START_MIDI + KEY_COUNT - 1;
+
+  if (note.midi < START_MIDI || note.midi > maxMIDI) {
+    return false;
+  }
+  
   if (practiceMode === "both") return true;
   return note.hand === practiceMode;
+
 }
 
 function onNoteDown(note, velocity = 100) {
@@ -344,15 +350,12 @@ function setSongName(newName) {
 
   nameDisplay.textContent = newName;
 
-  // Remove a classe de animação provisoriamente para conseguir medir o tamanho real da palavra
   nameDisplay.classList.remove("scrolling-text");
 
-  // Verifica se o texto é maior que a caixinha
   if (nameDisplay.scrollWidth > windowContainer.clientWidth) {
-    // Se não couber, adiciona a classe que faz ele deslizar
     nameDisplay.classList.add("scrolling-text");
   }
-}
+}  
 
 function seek(offsetMs) { seekTo(timeline.currentTime + offsetMs); }
 rewindBtn.addEventListener("click", () => seek(-5000));
@@ -483,16 +486,14 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
-  // Ignora se o utilizador estiver apenas a segurar a tecla
   if (e.repeat) return;
 
-  // Só ativa o teclado do PC se o teclado na tela for o de 24 teclas
+  // Só ativa o teclado do PC se o teclado na tela for o de 24
   if (KEY_COUNT === 24) {
     const midiNote = pcKeyboardMap[e.key.toLowerCase()];
     
     if (midiNote) {
       pressedPcKeys.add(e.key.toLowerCase());
-      // Chama a função exata que o teclado MIDI chamaria
       onNoteDown(midiNote, 80); 
     }
   }
