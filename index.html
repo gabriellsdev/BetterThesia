@@ -1,112 +1,118 @@
 <!DOCTYPE html>
 <html lang="pt-br">
   <head>
-    <link rel="stylesheet" href="styles.css" />
-
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BetterThesia</title>
 
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet" />
 
-    <script src="https://cdn.jsdelivr.net/npm/@tonejs/midi"></script>
-    <script src="https://cdn.jsdelivr.net/npm/soundfont-player/dist/soundfont-player.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tonejs/midi@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/soundfont-player@0.12/dist/soundfont-player.min.js"></script>
   </head>
 
-  <body style="margin: 0; background-color: #4f5b5b">
-    <div id="topbar">
-      <!-- <button id="get" class="botaoArquivo">🡻</button> -->
-      <input type="file" id="midiInput" accept=".mid,.midi" style="display: none;" />
+  <body>
+    <header id="topbar">
+      <div class="topbar-left">
+        <input type="file" id="midiInput" accept=".mid,.midi" hidden />
 
-      <select id="songSelect" onchange="valueDetect()">
-        <option value="">Escolher música...</option>
-        <option value="./Midis/ThousandMiles.mid">A Thousand Miles</option>
-        <option value="./Midis/nocturne.mid">Nocturne</option>
-        <option value="./Midis/Experience.mid">Experience</option>
-        <option value="upload" >Escolher no computador</option>
-      </select>
+        <select id="songSelect" aria-label="Escolher música">
+          <option value="">Escolher música...</option>
+          <option value="./Midis/ThousandMiles.mid">A Thousand Miles</option>
+          <option value="./Midis/nocturne.mid">Nocturne</option>
+          <option value="./Midis/Experience.mid">Experience</option>
+          <option value="upload">Escolher no computador</option>
+        </select>
 
-      <div class="song-marquee-container">
-        <div class="marquee-window">
-          <span id="songNameDisplay">Nenhuma música</span>
+        <div class="song-marquee-container">
+          <div class="marquee-window">
+            <span id="songNameDisplay">Nenhuma música</span>
+          </div>
+        </div>
+
+        <div id="progBar">
+          <input type="range" id="progressBar" min="0" value="0" step="1" aria-label="Progresso da música" />
+          <span id="timeDisplay">00:00 / 00:00</span>
         </div>
       </div>
 
-      <div id="progBar">
-        <input type="range" id="progressBar" min="0" value="0" step="1" style="width: 100%; cursor: pointer;" />
+      <div class="topbar-center">
+        <button id="rewind" class="icon-btn" type="button" aria-label="Voltar 5 segundos" title="Voltar 5s">⏮</button>
+        <button id="playpause" class="icon-btn" type="button" aria-label="Tocar ou pausar" title="Tocar / Pausar (Espaço)">▶</button>
+        <button id="forward" class="icon-btn" type="button" aria-label="Avançar 5 segundos" title="Avançar 5s">⏭</button>
       </div>
 
-      <div class="botaoCentro">
-        <button id="rewind">⏮</button>
-        <button id="playpause">▶</button>
-        <button id="forward">⏭</button>
-      </div>
-      
-      <div style="color: #ffdd00; font-weight: bold; margin: 0 15px; font-size: 16px; display: flex; align-items: center;">
-        <span id="scoreDisplay" style="margin-left: 5px;">0 Pontos</span>
-        <span id="comboDisplay" style="margin-left: 15px; color: #ff55aa; font-size: 18px; display: none; text-shadow: 0 0 5px #ff55aa;">🔥 x1</span>
-      </div>
+      <div class="topbar-right">
+        <div class="score-container">
+          <span id="scoreDisplay">0 Pontos</span>
+          <span id="comboDisplay">🔥 x1</span>
+        </div>
 
-      <div class="dropdown">
-        <button id="configBtn" class="dropdown-btn">⚙️ Ajustes</button>
-        <div id="configMenu" class="dropdown-content">
+        <div class="dropdown">
+          <button id="configBtn" class="dropdown-btn" type="button" aria-haspopup="true" aria-expanded="false">⚙️ Ajustes</button>
+          <div id="configMenu" class="dropdown-content" role="menu">
+            <div class="config-item">
+              <label for="modeSelect">Modo de Prática:</label>
+              <select id="modeSelect">
+                <option value="both">Prática (Ambas)</option>
+                <option value="right">Mão Direita</option>
+                <option value="left">Mão Esquerda</option>
+                <option value="off">Auto Play</option>
+              </select>
+            </div>
 
-          <div class="config-item">
-            <label>Modo de Prática:</label>
-            <select id="modeSelect">
-              <option value="both"> Prática (Ambas)</option>
-              <option value="right"> Mão Direita</option>
-              <option value="left"> Mão Esquerda</option>
-              <option value="off"> Auto Play</option>
-            </select>
+            <div class="config-item">
+              <label for="speedSlider">Velocidade: <span id="speedValue">1.0x</span></label>
+              <input type="range" id="speedSlider" min="0.2" max="2.0" step="0.1" value="1.0" />
+            </div>
+
+            <div class="config-item">
+              <label for="keyboardSize">Tamanho do Teclado:</label>
+              <select id="keyboardSize">
+                <option value="24">24 Teclas (Teclado PC)</option>
+                <option value="61" selected>61 Teclas (Padrão)</option>
+                <option value="76">76 Teclas</option>
+                <option value="88">88 Teclas (Piano Completo)</option>
+              </select>
+            </div>
+
+            <div class="config-status">
+              <div id="midiStatus" class="status-text">🎹 MIDI: Nenhum dispositivo</div>
+              <div id="pcKeyboardHint" class="status-text status-hint" hidden>⌨️ Teclado PC ativo (Z–M / Q–U)</div>
+            </div>
           </div>
-
-          <div class="config-item">
-            <label>Velocidade: <span id="speedValue">1.0x</span></label>
-            <input type="range" id="speedSlider" min="0.2" max="2.0" step="0.1" value="1.0" />
-          </div>
-
-          <div style="margin-bottom: 10px;">
-            <label style="display: block; font-size: 12px; margin-bottom: 5px;">Tamanho do Teclado:</label>
-            <select id="keyboardSize" style="width: 100%; padding: 5px; background: #3a4747; color: white; border: 1px solid #556666; border-radius: 4px;">
-              <option value="24" selected> 24 Teclas</option>
-              <option value="61" selected>61 Teclas (Padrão)</option>
-              <option value="76">76 Teclas</option>
-              <option value="88">88 Teclas (Piano Completo)</option>
-            </select>
-          </div>
-
         </div>
       </div>
-      
-    </div>
+    </header>
 
-    <div id="main">
+    <main id="main">
       <canvas id="roll"></canvas>
       <canvas id="keyboard"></canvas>
-    </div>
+    </main>
 
-    <!-- Modal final do jogo-->
+    <div id="gameOverScreen" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+      <div class="modal-content">
+        <h1 id="gameOverTitle" class="modal-title">Música Concluída! 🎵</h1>
 
-      <div id="gameOverScreen" style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); z-index: 1000; flex-direction: column; justify-content: center; align-items: center; color: white; font-family: sans-serif;">
-        <h1 style="color: #00ffff; font-size: 40px; margin-bottom: 10px;">Música Concluída! 🎵</h1>
-        
-        <div style="background: #2f3a3a; padding: 30px; border-radius: 10px; text-align: center; border: 2px solid #556666; margin-bottom: 20px;">
-          <p style="font-size: 36px; margin: 0 0 15px 0;">Rank: <strong id="finalRank" style="text-shadow: 0 0 10px currentColor;">-</strong></p>
-          
-          <p style="font-size: 24px; margin: 10px 0;">Pontuação Final: <strong id="finalScore" style="color: #ffdd00;">0</strong></p>
-          <p style="font-size: 20px; margin: 10px 0;">Maior Combo: <strong id="maxCombo">0</strong> 🔥</p>
-          <hr style="border-color: #556666; margin: 15px 0;">
-          <p style="font-size: 18px; margin: 10px 0;">Recorde (High Score): <strong id="highScoreDisplay" style="color: #88ff88;">0</strong></p>
+        <div class="modal-card">
+          <p class="modal-rank">Rank: <strong id="finalRank">-</strong></p>
+          <p class="modal-score">Pontuação Final: <strong id="finalScore">0</strong></p>
+          <p class="modal-combo">Maior Combo: <strong id="maxCombo">0</strong> 🔥</p>
+          <hr class="modal-divider" />
+          <p class="modal-highscore">Recorde (High Score): <strong id="highScoreDisplay">0</strong></p>
         </div>
 
-        <button id="restartBtn" style="background-color: #00cccc; color: #111; border: none; padding: 15px 30px; font-size: 20px; font-weight: bold; border-radius: 8px; cursor: pointer;">Tocar Novamente</button>
+        <div class="modal-actions">
+          <button id="restartBtn" class="btn-primary" type="button">Tocar Novamente</button>
+          <button id="closeModalBtn" class="btn-secondary" type="button">Fechar</button>
+        </div>
+      </div>
     </div>
 
     <script src="./globals.js"></script>
     <script src="./audio.js"></script>
     <script src="./graphics.js"></script>
     <script src="./main.js"></script>
-
   </body>
 </html>

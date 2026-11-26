@@ -13,10 +13,19 @@ function shouldPlay(note) {
 function onNoteDown(note, velocity = 100) {
   keysAlreadyUsed.delete(note);
   const key = getKeyByMidi(note);
-  
+
   activeNotes.set(note, { start: timeline.currentTime, velocity });
   highlightKey(note, true);
-  noteOn(note, velocity); 
+
+  if (pianoInstrument && ctx && ctx.state === "running") {
+    noteOn(note, velocity);
+  } else {
+    ensureAudioReady().then((ready) => {
+      if (ready && activeNotes.has(note)) {
+        noteOn(note, velocity);
+      }
+    });
+  }
 
   if (waitingForUser) {
     if (expectedNotes.has(note)) {
@@ -49,9 +58,6 @@ function onNoteUp(note) {
   highlightKey(note, false);
   noteOff(note);
 
-  const event = [...midiEvents].reverse().find(n => n.note === note && n.end === null);
-  if (event) event.end = timeline.currentTime;
-  
   keysPhysicallyPressed.delete(note);
   keysAlreadyUsed.delete(note);
 }
@@ -88,23 +94,10 @@ function checkPracticeCollision() {
   }
 }
 
-function valueDetect(){
-  var select = document.getElementById("songSelect")
-  var valor = select.value;
-    if (valor == "arquivo"){
-      alert("funciono")
-    }
-      
-}
-
 function stopTimelineAndPrepare(exactStartTime) {
   timeline.playing = false;
   waitingForUser = true;
   timeline.currentTime = exactStartTime;
-
-  combo = 0;
-  scoreMultiplier = 1;
-  updateScoreUI();
 }
 
 function handleAutoPlayback() {
@@ -128,16 +121,15 @@ function handleAutoPlayback() {
 
 function registerHit() {
   combo++;
-  console.log(`A pontuação atual de combo é: ${combo}`);
 
   if (combo > maxComboThisSong) maxComboThisSong = combo;
-  
+
   if (combo >= 30) scoreMultiplier = 4;
   else if (combo >= 20) scoreMultiplier = 3;
   else if (combo >= 10) scoreMultiplier = 2;
   else scoreMultiplier = 1;
 
-  scoreHits += (10 * scoreMultiplier); 
+  scoreHits += 10 * scoreMultiplier;
   updateScoreUI();
 }
 
@@ -159,41 +151,55 @@ function resetScore() {
   updateScoreUI();
 }
 
+function calculateMaxPossibleScore(totalNotes) {
+  let maxScore = 0;
+  for (let i = 1; i <= totalNotes; i++) {
+    if (i >= 30) maxScore += 40;
+    else if (i >= 20) maxScore += 30;
+    else if (i >= 10) maxScore += 20;
+    else maxScore += 10;
+  }
+  return maxScore;
+}
+
 function endGame() {
   timeline.playing = false;
   playPauseBtn.textContent = "▶";
   stopAllNotes();
 
-  const totalNotasEsperadas = songNotes.filter(n => shouldPlay(n)).length;
-  const pontuacaoMaximaEstimada = totalNotasEsperadas * 40
+  const totalNotasEsperadas = songNotes.filter((n) => shouldPlay(n)).length;
+  const pontuacaoMaxima = calculateMaxPossibleScore(totalNotasEsperadas);
 
-  const precisao = pontuacaoMaximaEstimada > 0 ? (scoreHits / pontuacaoMaximaEstimada) : 0;
+  const precisao = pontuacaoMaxima > 0 ? scoreHits / pontuacaoMaxima : 0;
 
-  let rankStr= "D";
-  let rankColor = "#ff4444"
+  let rankStr = "D";
+  let rankColor = "#ff4444";
 
   if (practiceMode === "off") {
     rankStr = "AUTO"; // Auto play não exibe rank
     rankColor = "#aaaaaa";
-  } else if (precisao >= 0.90) { 
-    rankStr = "S"; rankColor = "#00ffff"; 
-  } else if (precisao >= 0.75) { 
-    rankStr = "A"; rankColor = "#55ff55"; 
-  } else if (precisao >= 0.50) { 
-    rankStr = "B"; rankColor = "#ffff55"; 
-  } else if (precisao >= 0.25) { 
-    rankStr = "C"; rankColor = "#ffaa00"; 
+  } else if (precisao >= 0.9) {
+    rankStr = "S";
+    rankColor = "#00ffff";
+  } else if (precisao >= 0.75) {
+    rankStr = "A";
+    rankColor = "#55ff55";
+  } else if (precisao >= 0.5) {
+    rankStr = "B";
+    rankColor = "#ffff55";
+  } else if (precisao >= 0.25) {
+    rankStr = "C";
+    rankColor = "#ffaa00";
   }
 
   const finalRankElement = document.getElementById("finalRank");
   finalRankElement.textContent = rankStr;
   finalRankElement.style.color = rankColor;
 
-  const songName = setSongName(file.name);
-  let highScore = localStorage.getItem("highScore_" + songName) || 0;
-  highScore = parseInt(highScore);
+  const songName = currentSongName || "Musica";
+  let highScore = parseInt(localStorage.getItem("highScore_" + songName) || "0", 10);
 
-  if (scoreHits > highScore) {
+  if (practiceMode !== "off" && scoreHits > highScore) {
     highScore = scoreHits;
     localStorage.setItem("highScore_" + songName, highScore);
   }
@@ -219,11 +225,15 @@ if (savedSpeed) {
 }
 
 
-configBtn.addEventListener("click", () => configMenu.classList.toggle("show"));
+configBtn.addEventListener("click", () => {
+  const isOpen = configMenu.classList.toggle("show");
+  configBtn.setAttribute("aria-expanded", String(isOpen));
+});
 
 window.addEventListener("click", (e) => {
-  if (!e.target.closest('.dropdown') && configMenu.classList.contains('show')) {
-    configMenu.classList.remove('show');
+  if (!e.target.closest(".dropdown") && configMenu.classList.contains("show")) {
+    configMenu.classList.remove("show");
+    configBtn.setAttribute("aria-expanded", "false");
   }
 });
 
@@ -246,21 +256,29 @@ if (savedPracticeMode) {
   modeSelect.value = practiceMode;
 };
 
+function updatePcKeyboardHint() {
+  if (pcKeyboardHint) {
+    pcKeyboardHint.hidden = KEY_COUNT !== 24;
+  }
+}
+
 document.getElementById("keyboardSize").addEventListener("change", (e) => {
-  const newSize = parseInt(e.target.value);
+  const newSize = parseInt(e.target.value, 10);
   buildKeyboard(newSize);
   resizeCanvases();
+  updatePcKeyboardHint();
 
   localStorage.setItem("betterThesia_keyboardSize", newSize);
 });
 const savedSize = localStorage.getItem("betterThesia_keyboardSize");
 
 if (savedSize) {
-  const sizeInt = parseInt(savedSize);
+  const sizeInt = parseInt(savedSize, 10);
   document.getElementById("keyboardSize").value = sizeInt;
-  
+
   buildKeyboard(sizeInt);
 }
+updatePcKeyboardHint();
 
 // const midiInput = document.getElementById("midiInput");
 
@@ -287,41 +305,59 @@ document.getElementById("songSelect").addEventListener("change", async (e) => {
   
   try {
     const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
     const arrayBuffer = await response.arrayBuffer();
-    processMidiData(arrayBuffer); 
+    processMidiData(arrayBuffer);
   } catch (err) {
-    alert("Erro ao carregar música. Verifique se o arquivo existe na pasta midis!");
+    console.error("Erro ao carregar música:", err);
+    alert("Erro ao carregar música. Verifique se o arquivo existe na pasta Midis!");
   }
   
   e.target.value = ""; 
 });
 
 
+function formatTime(ms) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+let lastDisplayedTimeText = "";
+function updateTimeDisplay() {
+  if (!timeDisplay) return;
+  const text = `${formatTime(timeline.currentTime)} / ${formatTime(songDuration)}`;
+  if (text !== lastDisplayedTimeText) {
+    timeDisplay.textContent = text;
+    lastDisplayedTimeText = text;
+  }
+}
+
 playPauseBtn.addEventListener("click", async () => {
-  if (!ctx) ctx = new AudioContext();
-  if (ctx.state === "suspended") await ctx.resume();
+  if (songNotes.length === 0) {
+    document.getElementById("songSelect").focus();
+    return;
+  }
 
   if (timeline.playing) {
-      timeline.playing = false;
-      playPauseBtn.textContent = "▶";
-      stopAllNotes();
-      return; 
+    timeline.playing = false;
+    playPauseBtn.textContent = "▶";
+    stopAllNotes();
+    return;
   }
 
   if (!pianoInstrument) {
-      if (!pianoLoading) {
-        pianoLoading = true;
-        playPauseBtn.textContent = "⏳"; 
-        try {
-          pianoInstrument = await Soundfont.instrument(ctx, 'acoustic_grand_piano', { soundfont: 'MusyngKite', format: 'mp3' });
-        } catch (erro) {
-          console.error(erro);
-          playPauseBtn.textContent = "▶";
-          pianoLoading = false;
-          return;
-        }
-        pianoLoading = false;
-      } else return; 
+    playPauseBtn.textContent = "⏳";
+    const ready = await ensureAudioReady();
+    if (!ready) {
+      playPauseBtn.textContent = "▶";
+      return;
+    }
+  } else if (ctx && ctx.state === "suspended") {
+    await ctx.resume();
   }
 
   timeline.playing = true;
@@ -330,62 +366,89 @@ playPauseBtn.addEventListener("click", async () => {
 });
 
 function seekTo(targetTimeMs) {
-  stopAllNotes(); 
+  stopAllNotes();
   timeline.currentTime = Math.max(0, Math.min(targetTimeMs, songDuration));
+
   for (const note of songNotes) {
-    if (note.start >= timeline.currentTime) { note.started = false; note.validated = false; }
-    if (note.end >= timeline.currentTime) note.stopped = false;
+    if (note.start < timeline.currentTime) {
+      note.started = true;
+      note.validated = true;
+    } else {
+      note.started = false;
+      note.validated = false;
+    }
+    note.stopped = note.end <= timeline.currentTime;
   }
+
   if (waitingForUser) {
     waitingForUser = false;
     expectedNotes.clear();
-    if (playPauseBtn.textContent === "⏸") { timeline.playing = true; timeline.last = performance.now(); }
+    if (playPauseBtn.textContent === "⏸") {
+      timeline.playing = true;
+      timeline.last = performance.now();
+    }
   }
 }
 
 function setSongName(newName) {
-  console.log(newName)
+  currentSongName = newName;
   const nameDisplay = document.getElementById("songNameDisplay");
   const windowContainer = nameDisplay.parentElement;
 
   nameDisplay.textContent = newName;
-
   nameDisplay.classList.remove("scrolling-text");
 
   if (nameDisplay.scrollWidth > windowContainer.clientWidth) {
     nameDisplay.classList.add("scrolling-text");
   }
-}  
+
+  return currentSongName;
+}
 
 function seek(offsetMs) { seekTo(timeline.currentTime + offsetMs); }
 rewindBtn.addEventListener("click", () => seek(-5000));
 forwardBtn.addEventListener("click", () => seek(5000));
 
-keyboardCanvas.addEventListener("mousedown", (e) => {
+let pointerPressedNote = null;
+
+keyboardCanvas.addEventListener("pointerdown", (e) => {
   const rect = keyboardCanvas.getBoundingClientRect();
   const key = getKeyAtPosition(e.clientX - rect.left, e.clientY - rect.top);
-  if (key) onNoteDown(key.midi, 100);
+  if (key) {
+    pointerPressedNote = key.midi;
+    onNoteDown(key.midi, 100);
+  }
 });
 
-keyboardCanvas.addEventListener("mouseup", () => KEYS.forEach((k) => { if (k.active) onNoteUp(k.midi); }));
+function releasePointerNote() {
+  if (pointerPressedNote !== null) {
+    onNoteUp(pointerPressedNote);
+    pointerPressedNote = null;
+  }
+}
 
-progressBar.addEventListener("mousedown", () => isDraggingProgress = true);
-progressBar.addEventListener("mouseup", () => isDraggingProgress = false);
+window.addEventListener("pointerup", releasePointerNote);
+window.addEventListener("pointercancel", releasePointerNote);
+
+progressBar.addEventListener("pointerdown", () => { isDraggingProgress = true; });
+window.addEventListener("pointerup", () => { isDraggingProgress = false; });
+window.addEventListener("pointercancel", () => { isDraggingProgress = false; });
 progressBar.addEventListener("input", (e) => seekTo(parseFloat(e.target.value)));
 
-midiInput.addEventListener("change", async (e) => {
+midiInput.addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
 
-  setSongName(file.name);
+  setSongName(file.name.replace(/\.(mid|midi)$/i, ""));
   timeline.playing = false;
   playPauseBtn.textContent = "▶";
 
   const reader = new FileReader();
-  reader.onload = function(event) {
+  reader.onload = function (event) {
     processMidiData(event.target.result);
   };
   reader.readAsArrayBuffer(file);
+  e.target.value = "";
 });
 
 function processMidiData(arrayBuffer) {
@@ -428,61 +491,80 @@ function processMidiData(arrayBuffer) {
   
   resizeCanvases();
   resetScore();
+  updateTimeDisplay();
 }
 
 // Teclado Midi físico
 function handleInput(e) {
   const [command, noteOrCC, velocityOrValue] = e.data;
-  const time = timeline.currentTime;
   const messageType = command >> 4;
 
   if (messageType === 9 && velocityOrValue > 0) {
-    if (timeline.playing) {
-      midiEvents.push({
-        note: noteOrCC, velocity: velocityOrValue, start: time, end: null,
-        hand: noteOrCC < 60 ? "left" : "right", started: false, stopped: false,
-      });
-    }
     onNoteDown(noteOrCC, velocityOrValue);
-
   } else if (messageType === 8 || (messageType === 9 && velocityOrValue === 0)) {
-    if (timeline.playing) {
-      const last = [...midiEvents].reverse().find((n) => n.note === noteOrCC && n.end === null);
-      if (last) last.end = time;
-    }
     onNoteUp(noteOrCC);
+  } else if (messageType === 11 && noteOrCC === 64) {
+    isSustainDown = velocityOrValue >= 64;
+    if (!isSustainDown) releaseSustainedNotes();
+  }
+}
 
-  } else if (messageType === 11) {
-    if (noteOrCC === 64) {
-      isSustainDown = velocityOrValue >= 64;
-      if (!isSustainDown) releaseSustainedNotes();
+function updateMidiStatus(midiAccess) {
+  if (!midiStatus) return;
+  const connected = [];
+  for (const input of midiAccess.inputs.values()) {
+    if (input.state === "connected") {
+      connected.push(input.name || "Dispositivo MIDI");
     }
   }
+  midiStatus.textContent =
+    connected.length > 0
+      ? `🎹 MIDI: ${connected[0]}`
+      : "🎹 MIDI: Nenhum dispositivo";
 }
 
 if (navigator.requestMIDIAccess) {
   navigator.requestMIDIAccess().then(
     (midiAccess) => {
-      console.log("🎹 Acesso MIDI concedido!");
-      const inputs = midiAccess.inputs.values();
-      for (let input = inputs.next(); input && !input.done; input = inputs.next()) {
-        input.value.onmidimessage = handleInput; 
+      for (const input of midiAccess.inputs.values()) {
+        input.onmidimessage = handleInput;
       }
+      updateMidiStatus(midiAccess);
+
       midiAccess.onstatechange = (event) => {
         if (event.port.type === "input" && event.port.state === "connected") {
           event.port.onmidimessage = handleInput;
-          console.log(`Teclado conectado: ${event.port.name}`);
         }
+        updateMidiStatus(midiAccess);
       };
     },
-    () => console.error("Não foi possível acessar seus dispositivos MIDI.")
+    () => {
+      if (midiStatus) midiStatus.textContent = "🎹 MIDI: Acesso negado";
+    }
   );
+} else if (midiStatus) {
+  midiStatus.textContent = "🎹 MIDI: Não suportado";
 }
 
-window.addEventListener("keydown", (e) => { 
-  if (e.code === "Space") { 
-    e.preventDefault(); 
-    playPauseBtn.click(); 
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Escape") {
+    if (gameOverScreen.style.display === "flex") {
+      gameOverScreen.style.display = "none";
+    }
+    if (configMenu.classList.contains("show")) {
+      configMenu.classList.remove("show");
+      configBtn.setAttribute("aria-expanded", "false");
+    }
+    return;
+  }
+
+  if (e.code === "Space") {
+    const tag = document.activeElement?.tagName;
+    if (tag === "SELECT" || tag === "INPUT" || tag === "BUTTON") {
+      document.activeElement.blur();
+    }
+    e.preventDefault();
+    playPauseBtn.click();
     return;
   }
 
@@ -511,6 +593,10 @@ window.addEventListener("keyup", (e) => {
   }
 });
 
+closeModalBtn.addEventListener("click", () => {
+  gameOverScreen.style.display = "none";
+});
+
 restartBtn.addEventListener("click", () => {
   gameOverScreen.style.display = "none";
   
@@ -533,11 +619,19 @@ restartBtn.addEventListener("click", () => {
   timeline.last = performance.now();
 });
 
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && timeline.playing) {
+    timeline.playing = false;
+    playPauseBtn.textContent = "▶";
+    stopAllNotes();
+  }
+});
+
 window.addEventListener("resize", resizeCanvases);
 
 function update(now) {
   if (timeline.playing) {
-    const delta = now - timeline.last;
+    const delta = Math.min(now - timeline.last, 100);
     timeline.currentTime += delta * playbackRate;
     timeline.last = now;
 
@@ -548,15 +642,15 @@ function update(now) {
       endGame();
     }
   }
-  
-  if (!isDraggingProgress && songDuration > 0) progressBar.value = timeline.currentTime;
 
-  ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+  if (!isDraggingProgress && songDuration > 0) {
+    progressBar.value = timeline.currentTime;
+  }
+  updateTimeDisplay();
+
   drawNotes();
-
-  keyboardCtx.clearRect(0, 0, keyboardCanvas.width, keyboardCanvas.height);
+  drawParticles(ctx2d);
   drawKeyboard(keyboardCtx);
-  drawParticles(keyboardCtx);
 
   requestAnimationFrame(update);
 }

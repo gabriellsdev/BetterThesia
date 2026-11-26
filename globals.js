@@ -3,13 +3,13 @@ const keysPhysicallyPressed = new Set();
 const keysAlreadyUsed = new Set();
 
 let songDuration = 0;
+let currentSongName = "";
 let isDraggingProgress = false;
 let practiceMode = "both";
 let waitingForUser = false;
 let expectedNotes = new Set();
 
 const timeline = { currentTime: 0, playing: false, last: 0 };
-const midiEvents = [];
 const activeNotes = new Map();
 const songNotes = [];
 
@@ -36,8 +36,12 @@ const modeSelect = document.getElementById("modeSelect");
 
 const scoreDisplay = document.getElementById("scoreDisplay");
 const comboDisplay = document.getElementById("comboDisplay");
+const timeDisplay = document.getElementById("timeDisplay");
+const midiStatus = document.getElementById("midiStatus");
+const pcKeyboardHint = document.getElementById("pcKeyboardHint");
 const gameOverScreen = document.getElementById("gameOverScreen");
 const restartBtn = document.getElementById("restartBtn");
+const closeModalBtn = document.getElementById("closeModalBtn");
 
 const midiInput = document.getElementById("midiInput");
 
